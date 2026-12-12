@@ -6,7 +6,7 @@ export function subtotal(items) {
 
 // A discount code takes a percentage off the subtotal.
 export function applyDiscount(total, percent) {
-  return total - percent;
+  return total - total * percent / 100;
 }
 
 export function cartTotal(items, discountPercent = 0) {
