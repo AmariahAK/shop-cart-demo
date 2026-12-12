@@ -1,0 +1,50 @@
+# Atlarix — runs only when Atlarix sends it work: a task you asked for (from
+# Slack or atlarix.dev, every change comes back as a pull request), or, if you
+# turned on review_in_actions in .atlarix.md, a pull-request review that reads
+# the code here instead of through the GitHub API.
+# Docs: https://atlarix.dev/docs/guides/cloud-agent
+name: Atlarix
+
+on:
+  repository_dispatch:
+    types: [atlarix-task, atlarix-review]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  # One review per pull request: a newer push cancels the older review. Tasks never cancel each other.
+  group: atlarix-${{ github.event.client_payload.group || github.event.client_payload.job_id }}
+  cancel-in-progress: ${{ github.event.action == 'atlarix-review' }}
+
+jobs:
+  run:
+    if: github.event.action == 'atlarix-task'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: AmariahAK/atlarix-agent-action@v1
+        with:
+          job-id: ${{ github.event.client_payload.job_id }}
+
+  # A review only READS the pull request's code: the head commit is checked out
+  # and nothing in it is installed or run. The review itself (the model, the
+  # findings, the comment) runs on Atlarix's side.
+  review:
+    if: github.event.action == 'atlarix-review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.client_payload.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: AmariahAK/atlarix-agent-action@v1
+        with:
+          job-id: ${{ github.event.client_payload.job_id }}
